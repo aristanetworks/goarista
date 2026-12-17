@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/aristanetworks/goarista/gnmi"
@@ -53,6 +54,9 @@ func main() {
 	flag.StringVar(&cfg.Username, "username", "", "Username to authenticate with")
 	flag.StringVar(&cfg.Password, "password", "", "Password to authenticate with")
 	flag.BoolVar(&cfg.TLS, "tls", false, "Enable TLS")
+	flag.BoolVar(&cfg.InsecureSkipVerify, "skip-verify",
+		os.Getenv("GNMI_SKIP_VERIFY") == "true",
+		"Enable TLS without verifying the server certificate or hostname (unsafe)")
 	flag.StringVar(&cfg.TLSMinVersion, "tls-min-version", "",
 		fmt.Sprintf("Set minimum TLS version for connection (%s)", gnmi.TLSVersions))
 	flag.StringVar(&cfg.TLSMaxVersion, "tls-max-version", "",

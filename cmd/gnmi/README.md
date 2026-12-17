@@ -38,6 +38,10 @@ Username to authenticate with
 Password to authenticate with
 * `-tls`  
 Enable TLS
+* `-skip-verify`
+Enable TLS without verifying the server certificate or hostname (unsafe).
+Set `GNMI_SKIP_VERIFY=true` to default this flag to true in all six gNMI tools;
+an explicit `-skip-verify=false` overrides the environment.
 * `-cafile PATH`  
 Path to server TLS certificate file
 * `-certfile PATH`  

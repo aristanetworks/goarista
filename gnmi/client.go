@@ -88,6 +88,11 @@ type Config struct {
 	CertData []byte
 	KeyData  []byte
 
+	// InsecureSkipVerify enables TLS without verifying the server certificate
+	// or hostname. This allows server impersonation and should only be used
+	// for testing or when the server identity is verified by other means.
+	InsecureSkipVerify bool
+
 	Password      string
 	Username      string
 	TLS           bool
@@ -142,6 +147,9 @@ func ParseFlags() (*Config, []string) {
 
 		tlsFlag = flag.Bool("tls", false,
 			"Enable TLS")
+		skipVerifyFlag = flag.Bool("skip-verify",
+			os.Getenv("GNMI_SKIP_VERIFY") == "true",
+			"Enable TLS without verifying the server certificate or hostname (unsafe)")
 		tlsMinVersion = flag.String("tls-min-version", "",
 			fmt.Sprintf("Set minimum TLS version for connection (%s)", TLSVersions))
 		tlsMaxVersion = flag.String("tls-max-version", "",
@@ -158,17 +166,18 @@ func ParseFlags() (*Config, []string) {
 	)
 	flag.Parse()
 	cfg := &Config{
-		Addr:          *addrsFlag,
-		CAFile:        *caFileFlag,
-		CertFile:      *certFileFlag,
-		KeyFile:       *keyFileFlag,
-		Password:      *passwordFlag,
-		Username:      *usernameFlag,
-		TLS:           *tlsFlag,
-		TLSMinVersion: *tlsMinVersion,
-		TLSMaxVersion: *tlsMaxVersion,
-		Compression:   *compressionFlag,
-		Token:         *token,
+		Addr:               *addrsFlag,
+		CAFile:             *caFileFlag,
+		CertFile:           *certFileFlag,
+		KeyFile:            *keyFileFlag,
+		Password:           *passwordFlag,
+		Username:           *usernameFlag,
+		TLS:                *tlsFlag,
+		InsecureSkipVerify: *skipVerifyFlag,
+		TLSMinVersion:      *tlsMinVersion,
+		TLSMaxVersion:      *tlsMaxVersion,
+		Compression:        *compressionFlag,
+		Token:              *token,
 	}
 	subscriptions := strings.Split(*subscribeFlag, ",")
 	return cfg, subscriptions
@@ -247,16 +256,15 @@ func DialContextConn(ctx context.Context, cfg *Config) (*grpc.ClientConn, error)
 		}
 	}
 
-	if cfg.TLS || len(caData) > 0 || len(certData) > 0 || cfg.Token != "" {
-		tlsConfig := &tls.Config{}
+	if cfg.TLS || cfg.InsecureSkipVerify || len(caData) > 0 || len(certData) > 0 ||
+		cfg.Token != "" {
+		tlsConfig := &tls.Config{InsecureSkipVerify: cfg.InsecureSkipVerify}
 		if len(caData) > 0 {
 			cp := x509.NewCertPool()
 			if !cp.AppendCertsFromPEM(caData) {
 				return nil, fmt.Errorf("credentials: failed to append certificates")
 			}
 			tlsConfig.RootCAs = cp
-		} else {
-			tlsConfig.InsecureSkipVerify = true
 		}
 		if len(certData) > 0 {
 			if len(keyData) == 0 {

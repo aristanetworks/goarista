@@ -33,7 +33,7 @@ import (
 
 // Manual client version. This is updated by the developer every time a change is made to
 // the client code.
-const clientVersion = "2026.06.07"
+const clientVersion = "2026.12.17"
 
 // TODO: Make this more clear
 var help = `Usage of gnmi:
@@ -74,6 +74,9 @@ func Main() {
 	flag.StringVar(&cfg.Compression, "compression", "", "Compression method. "+
 		`Supported options: "" and "gzip"`)
 	flag.BoolVar(&cfg.TLS, "tls", false, "Enable TLS")
+	flag.BoolVar(&cfg.InsecureSkipVerify, "skip-verify",
+		os.Getenv("GNMI_SKIP_VERIFY") == "true",
+		"Enable TLS without verifying the server certificate or hostname (unsafe)")
 	flag.StringVar(&cfg.TLSMinVersion, "tls-min-version", "",
 		fmt.Sprintf("Set minimum TLS version for connection (%s)", gnmi.TLSVersions))
 	flag.StringVar(&cfg.TLSMaxVersion, "tls-max-version", "",
