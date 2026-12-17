@@ -28,6 +28,15 @@ When running on the switch in a non-default VRF:
 $ ip netns exec ns-<VRF> gnmi [OPTIONS] [OPERATION]
 ```
 
+Connections use TLS with server certificate and hostname verification by default.
+For servers without TLS support, explicitly pass `-insecure`, including when
+using username/password authentication. This sends credentials and data in
+plaintext. For example:
+
+```
+gnmi -addr localhost:6030 -insecure -username USERNAME -password PASSWORD capabilities
+```
+
 ## Options
 
 * `-addr [<VRF-NAME>/]ADDR:PORT`  
@@ -37,7 +46,12 @@ Username to authenticate with
 * `-password PASSWORD`  
 Password to authenticate with
 * `-tls`  
-Enable TLS
+Deprecated: require TLS, which is enabled by default; conflicts with `-insecure`
+* `-insecure`
+Disable TLS; username, password, and metadata are sent unencrypted.
+Incompatible with TLS options or `-token`, which requires TLS.
+Set `GNMI_DISABLE_TLS=true` to default this flag to true in all six gNMI tools;
+an explicit `-insecure=false` overrides the environment.
 * `-skip-verify`
 Enable TLS without verifying the server certificate or hostname (unsafe).
 Set `GNMI_SKIP_VERIFY=true` to default this flag to true in all six gNMI tools;

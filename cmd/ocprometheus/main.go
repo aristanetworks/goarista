@@ -41,7 +41,11 @@ func main() {
 		" extract labels from description nodes")
 	enableDynDescs := flag.Bool("enable-description-labels", false, "disable attaching additional "+
 		"labels extracted from description nodes to closest list node children")
-	flag.BoolVar(&gNMIcfg.TLS, "tls", false, "Enable TLS")
+	flag.BoolVar(&gNMIcfg.TLS, "tls", false,
+		"Require TLS (deprecated: TLS is enabled by default)")
+	flag.BoolVar(&gNMIcfg.InsecureDisableTLS, "insecure",
+		os.Getenv("GNMI_DISABLE_TLS") == "true",
+		"Disable TLS (credentials sent unencrypted; incompatible with TLS options or tokens)")
 	flag.BoolVar(&gNMIcfg.InsecureSkipVerify, "skip-verify",
 		os.Getenv("GNMI_SKIP_VERIFY") == "true",
 		"Enable TLS without verifying the server certificate or hostname (unsafe)")

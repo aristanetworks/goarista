@@ -27,6 +27,7 @@ import (
 	"github.com/openconfig/gnmi/proto/gnmi_ext"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/encoding/gzip"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/proto"
@@ -74,7 +75,8 @@ func ParseHostnames(list string) ([]string, error) {
 	return names, nil
 }
 
-// Config is the gnmi.Client config
+// Config is the gnmi.Client config. Connections use TLS and verify the server
+// certificate and hostname by default.
 type Config struct {
 	Addr string
 
@@ -93,9 +95,21 @@ type Config struct {
 	// for testing or when the server identity is verified by other means.
 	InsecureSkipVerify bool
 
-	Password      string
-	Username      string
-	TLS           bool
+	// InsecureDisableTLS uses plaintext transport. Username, password, and
+	// metadata are sent unencrypted. It cannot be combined with TLS options
+	// or Token, which requires TLS.
+	InsecureDisableTLS bool
+
+	Password string
+	Username string
+
+	// TLS requires TLS when true and conflicts with InsecureDisableTLS.
+	// False has no effect.
+	//
+	// Deprecated: TLS is enabled by default. Use InsecureDisableTLS only when
+	// plaintext transport is explicitly required.
+	TLS bool
+
 	TLSMinVersion string
 	TLSMaxVersion string
 	Compression   string
@@ -146,7 +160,10 @@ func ParseFlags() (*Config, []string) {
 			"Username to authenticate with")
 
 		tlsFlag = flag.Bool("tls", false,
-			"Enable TLS")
+			"Require TLS (deprecated: TLS is enabled by default)")
+		insecureFlag = flag.Bool("insecure",
+			os.Getenv("GNMI_DISABLE_TLS") == "true",
+			"Disable TLS (credentials sent unencrypted; incompatible with TLS options or tokens)")
 		skipVerifyFlag = flag.Bool("skip-verify",
 			os.Getenv("GNMI_SKIP_VERIFY") == "true",
 			"Enable TLS without verifying the server certificate or hostname (unsafe)")
@@ -173,6 +190,7 @@ func ParseFlags() (*Config, []string) {
 		Password:           *passwordFlag,
 		Username:           *usernameFlag,
 		TLS:                *tlsFlag,
+		InsecureDisableTLS: *insecureFlag,
 		InsecureSkipVerify: *skipVerifyFlag,
 		TLSMinVersion:      *tlsMinVersion,
 		TLSMaxVersion:      *tlsMaxVersion,
@@ -207,8 +225,26 @@ func (a *accessTokenCred) GetRequestMetadata(ctx context.Context,
 
 func (a *accessTokenCred) RequireTransportSecurity() bool { return true }
 
+func (cfg *Config) validateTLS() error {
+	if !cfg.InsecureDisableTLS {
+		return nil
+	}
+	if cfg.TLS || cfg.InsecureSkipVerify || cfg.CAFile != "" || cfg.CAData != nil ||
+		cfg.CertFile != "" || cfg.CertData != nil || cfg.KeyFile != "" || cfg.KeyData != nil ||
+		cfg.TLSMinVersion != "" || cfg.TLSMaxVersion != "" {
+		return fmt.Errorf("cannot disable TLS with TLS options configured")
+	}
+	if cfg.Token != "" {
+		return fmt.Errorf("cannot disable TLS with token authentication configured")
+	}
+	return nil
+}
+
 // DialContextConn connects to a gnmi service and return a client connection
 func DialContextConn(ctx context.Context, cfg *Config) (*grpc.ClientConn, error) {
+	if err := cfg.validateTLS(); err != nil {
+		return nil, err
+	}
 	opts := append([]grpc.DialOption(nil), cfg.DialOptions...)
 
 	if !cfg.BDP {
@@ -256,8 +292,7 @@ func DialContextConn(ctx context.Context, cfg *Config) (*grpc.ClientConn, error)
 		}
 	}
 
-	if cfg.TLS || cfg.InsecureSkipVerify || len(caData) > 0 || len(certData) > 0 ||
-		cfg.Token != "" {
+	if !cfg.InsecureDisableTLS {
 		tlsConfig := &tls.Config{InsecureSkipVerify: cfg.InsecureSkipVerify}
 		if len(caData) > 0 {
 			cp := x509.NewCertPool()
@@ -304,7 +339,7 @@ func DialContextConn(ctx context.Context, cfg *Config) (*grpc.ClientConn, error)
 
 		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig)))
 	} else {
-		opts = append(opts, grpc.WithInsecure())
+		opts = append(opts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	}
 
 	network, nsName, addr, err := ParseAddress(cfg.Addr)

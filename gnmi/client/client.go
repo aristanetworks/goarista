@@ -73,7 +73,11 @@ func Main() {
 	flag.StringVar(&cfg.Username, "username", "", "Username to authenticate with")
 	flag.StringVar(&cfg.Compression, "compression", "", "Compression method. "+
 		`Supported options: "" and "gzip"`)
-	flag.BoolVar(&cfg.TLS, "tls", false, "Enable TLS")
+	flag.BoolVar(&cfg.TLS, "tls", false,
+		"Require TLS (deprecated: TLS is enabled by default)")
+	flag.BoolVar(&cfg.InsecureDisableTLS, "insecure",
+		os.Getenv("GNMI_DISABLE_TLS") == "true",
+		"Disable TLS (credentials sent unencrypted; incompatible with TLS options or tokens)")
 	flag.BoolVar(&cfg.InsecureSkipVerify, "skip-verify",
 		os.Getenv("GNMI_SKIP_VERIFY") == "true",
 		"Enable TLS without verifying the server certificate or hostname (unsafe)")
