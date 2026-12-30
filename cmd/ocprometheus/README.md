@@ -5,6 +5,16 @@ Prometheus. Numerical and boolean (converted to 1 for true and 0 for false) are
 supported. Non-numerical data isn't supported by Prometheus and is silently
 dropped. Arrays (even with numeric values) are not yet supported.
 
+## Support and production use
+
+ocprometheus is example software intended for demonstration purposes only.
+It is not a supported Arista application and is not intended for production
+use. Arista does not provide support for this example software. If you use
+or adapt it, you are responsible for reviewing, securing, testing, and
+maintaining your implementation.
+
+## Configuration
+
 This tool requires a config file to specify how to map the path of the
 notificatons coming out of the OpenConfig gRPC interface onto Prometheus
 metric names, and how to extract labels from the path.  For example, the
